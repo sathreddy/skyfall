@@ -44,6 +44,12 @@ public protocol SessionDriver: AnyObject {
     /// Answer the pending permission question; allowing needs hardware proof.
     @discardableResult
     func answerPermission(_ answer: PermissionAnswer) -> Bool
+    /// Approve the pending action or app permission via authenticated remote control.
+    @discardableResult
+    func confirmPendingRequestRemotely(allowAppAlways: Bool) -> Bool
+    /// Reject the pending action or app permission via authenticated remote control.
+    @discardableResult
+    func rejectPendingRequestRemotely() -> Bool
 }
 
 public extension SessionDriver {
@@ -60,6 +66,10 @@ public extension SessionDriver {
     func setActingPolicy(_ policy: ActingPolicy) {}
     @discardableResult
     func answerPermission(_ answer: PermissionAnswer) -> Bool { false }
+    @discardableResult
+    func confirmPendingRequestRemotely(allowAppAlways: Bool) -> Bool { false }
+    @discardableResult
+    func rejectPendingRequestRemotely() -> Bool { false }
 }
 
 /// Thread-safe by construction: the snapshot lives behind an NSLock, the
@@ -170,6 +180,18 @@ public final class SkyfallSession: @unchecked Sendable {
     @discardableResult
     public func answerPermission(_ answer: PermissionAnswer) -> Bool {
         driver?.answerPermission(answer) ?? false
+    }
+
+    /// Approve the pending action or app permission via authenticated remote control.
+    @discardableResult
+    public func confirmPendingRequestRemotely(allowAppAlways: Bool = false) -> Bool {
+        driver?.confirmPendingRequestRemotely(allowAppAlways: allowAppAlways) ?? false
+    }
+
+    /// Reject the pending action or app permission via authenticated remote control.
+    @discardableResult
+    public func rejectPendingRequestRemotely() -> Bool {
+        driver?.rejectPendingRequestRemotely() ?? false
     }
 
     /// The active driver (nil only before the first send).

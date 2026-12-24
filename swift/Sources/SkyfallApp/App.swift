@@ -991,6 +991,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // Session plumbing.
     private var session: SkyfallSession?
     private var driver: (any SessionDriver)?
+    private var remoteApproval: RemoteApprovalServer?
     private var eventTask: Task<Void, Never>?
     private var tickTimer: Timer?
     private var subscriptions: [AnyCancellable] = []
@@ -1280,6 +1281,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let newSession = SkyfallSession(driver: newDriver)
         session = newSession
         driver = newDriver
+        remoteApproval?.stop()
+        if !demo {
+            let server = RemoteApprovalServer(session: newSession)
+            server.start()
+            remoteApproval = server
+        }
         var initialSnapshot = SessionSnapshot()
         // The scripted demo simulates a live microphone so the waveform moves;
         // the real session starts muted until the voice engine reports in.
@@ -1302,6 +1309,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 if case .requestStarted = event {
                     self?.typing.sent = false
                     self?.typing.asked = false
+                }
+                if let self {
+                    switch event {
+                    case .confirmRequest, .permissionRequest, .confirmDetails:
+                        self.remoteApproval?.notifyPendingIfNeeded(snapshot: self.store.snapshot)
+                    case .confirmResolved, .responseDone:
+                        self.remoteApproval?.clearLastNotification()
+                    default:
+                        break
+                    }
                 }
                 // The session may refuse "all apps" and go back to asking.
                 if case .actingPolicy(let policy) = event, let self, !demo {
