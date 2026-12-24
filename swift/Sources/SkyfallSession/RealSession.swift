@@ -1051,6 +1051,28 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
         return accept(active, byClick: true)
     }
 
+    /// Authenticated remote human approval (e.g. Tailscale HTTPS / iPhone / Slack).
+    /// Leaves the hardware-input gate on `confirmPendingRequest()` intact.
+    @discardableResult
+    public func confirmPendingRequestRemotely(allowAppAlways: Bool) -> Bool {
+        guard let active = withLock({ request }), active.withLock({ $0.pendingConfirm }) else {
+            return false
+        }
+        if allowAppAlways, let app = active.withLock({ $0.permissionApp }), let bundleId = app.bundleId {
+            liveSettings.allowApp(bundleId: bundleId, name: app.name)
+        }
+        return accept(active, byClick: true)
+    }
+
+    @discardableResult
+    public func rejectPendingRequestRemotely() -> Bool {
+        guard let active = withLock({ request }), active.withLock({ $0.pendingConfirm }) else {
+            return false
+        }
+        cancelCurrentRequest()
+        return true
+    }
+
     /// A click on Confirm or Allow, from the button itself. The tap sees the
     /// same click on its own path: when the main thread is busy that comes
     /// after the button, or too late, and a real click was refused.
